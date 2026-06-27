@@ -1,0 +1,630 @@
+% ============================================================
+% Final Project Presentation
+% Project 12: Model Drift Detection and Monitoring (NLP MLOps) -- driftwatch
+% Course: CSC15012 - Applications of NLP in Industry
+% Student: Le Dinh Minh Quan - 23127460 - 23CNTThuc
+% Template based on the Project-16 Beamer reference (Madrid + seahorse, 16:9)
+% ============================================================
+
+\documentclass[10pt,aspectratio=169]{beamer}
+
+\mode<presentation>
+{
+  \usetheme{Madrid}
+  \usecolortheme{seahorse}
+  \usefonttheme{default}
+  \setbeamertemplate{navigation symbols}{}
+  \setbeamertemplate{caption}[numbered]
+  \setbeamertemplate{footline}[frame number]
+}
+
+% ---- Packages ----
+\usepackage[english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, shadows}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!10},
+  keywordstyle=\color{blue},
+  commentstyle=\color{green!60!black},
+  stringstyle=\color{red!70!black},
+  showstringspaces=false,
+  tabsize=2
+}
+
+% ---- HCMUS LOGO ----
+% Upload logo_hcmus.png to Overleaf to display the logo (top-right of every slide).
+% If the file is missing, no logo is shown (no error).
+\IfFileExists{logo_hcmus.png}{\logo{\includegraphics[height=0.7cm]{logo_hcmus.png}}}{}
+
+% ---- TITLE METADATA ----
+\title[Project 12: Drift Monitoring]{Project 12: Model Drift Detection and Monitoring (NLP MLOps)}
+\subtitle{The \texttt{driftwatch} system -- detect, attribute, recommend (never auto-act)}
+\author[Le Dinh Minh Quan]{Le Dinh Minh Quan \\ \small ID: 23127460 -- Class: 23CNTThuc}
+\institute[HCMUS]{Vietnam National University Ho Chi Minh City \\ University of Science -- Faculty of Information Technology \\ \small Course: CSC15012 -- Applications of NLP in Industry}
+\date{2026}
+
+\begin{document}
+
+% ============================================================
+% SLIDE 1: TITLE
+% ============================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ============================================================
+% SLIDE 2: OUTLINE
+% ============================================================
+\begin{frame}{Outline}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+  \item Business Problem \& Motivation
+  \item Proposed Solution \& Success Metrics
+  \item System Architecture
+  \item Repository \& Tech Stack
+  \item Data \& the Drift-Injection Spine
+  \item Training / Autopilot Workflow
+  \item The Drift Detector Battery (core)
+  \item Evaluation Results
+\end{enumerate}
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+  \setcounter{enumi}{8}
+  \item Agentic AI Component (D1--D5)
+  \item Agent Example Trace
+  \item Deployment (API / UI / Docker / Colab)
+  \item Monitoring \& Continual Learning
+  \item Ethics, Privacy \& Robustness
+  \item Key Takeaways \& Future Work
+  \item Resources \& Thank You
+\end{enumerate}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 3: BUSINESS PROBLEM & MOTIVATION
+% ============================================================
+\begin{frame}{1. Business Problem \& Motivation}
+\begin{block}{The problem: silent model decay}
+A deployed NLP model serves traffic for months while the world moves underneath it.
+Nothing crashes; accuracy just quietly erodes. \textbf{Model drift} is invisible to
+uptime/latency monitoring -- the dominant silent failure of production ML.
+\end{block}
+
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Three hard truths (design drivers)}
+\begin{itemize}\small
+  \item Significant $\neq$ problematic (alarm fatigue)
+  \item $\sim$80\% of ``drift'' alerts are pipeline bugs
+  \item Univariate tests miss \textbf{semantic} drift
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Stakeholders}
+\begin{itemize}\small
+  \item ML engineer / on-call (primary)
+  \item MLOps / platform
+  \item Governance / risk (auditable)
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 4: PROPOSED SOLUTION + SUCCESS METRICS
+% ============================================================
+\begin{frame}{2. Proposed Solution \& Success Metrics}
+\begin{block}{Solution -- \texttt{driftwatch}}
+An MLOps monitoring system with three coupled parts: a \textbf{trainable reference
+classifier}, a \textbf{drift-detector battery} (the core), and a \textbf{deterministic
+agent} (D1--D5) that detects, attributes, and \textbf{recommends -- never auto-acts}.
+\end{block}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Type} & \textbf{Metric} & \textbf{Target} \\
+\midrule
+Business  & Invisible decay $\rightarrow$ actionable signal & graded, attributed, auditable \\
+Business  & False-alarm rate (alarm-fatigue)        & FPR on controls $\approx \alpha \le 5\%$ \\
+Technical & Detector Balanced Accuracy              & full battery $>$ baseline \\
+Technical & Semantic-drift recall                   & high (the headline win) \\
+Technical & Monitored classifier (macro-F1)         & strong AG News baseline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result preview} (verified offline-seed): full battery Balanced-Acc \textbf{$\sim$0.95}
+vs single-KS baseline \textbf{$\sim$0.72}; \textbf{FPR 0.0} on controls; baseline blind to
+concept \& prior shift. Full Colab H100 run produces the complete numbers via the same code path.
+\end{frame}
+
+% ============================================================
+% SLIDE 5: SYSTEM ARCHITECTURE (TikZ)
+% ============================================================
+\begin{frame}{3. System Architecture (one package, four surfaces)}
+\centering
+\resizebox{0.95\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.85cm and 2.0cm,
+  box/.style={rectangle, draw=black!60, rounded corners=3pt, thick,
+             text width=3.1cm, minimum height=1.6cm, align=center,
+             inner sep=5pt, font=\scriptsize, drop shadow},
+  clientbox/.style={box, fill=gray!15, text width=2.4cm, minimum height=1.0cm},
+  apibox/.style={box, fill=blue!20},
+  agentbox/.style={box, fill=orange!20},
+  detbox/.style={box, fill=purple!16},
+  refbox/.style={box, fill=green!18, text width=3.4cm},
+  arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[clientbox] (cli) {\textbf{Clients}\\[2pt]{\tiny HTTP / Gradio / CLI}};
+\node[apibox, right=of cli] (api) {\textbf{FastAPI}\\[2pt]{\tiny \texttt{/healthz} \texttt{/version}}\\{\tiny \texttt{/predict} \texttt{/monitor}}};
+\node[agentbox, right=of api] (agent) {\textbf{Monitor agent}\\[2pt]{\tiny deterministic FSM}\\{\tiny D1 .. D5 + ABSTAIN}};
+\node[detbox, below=of agent] (det) {\textbf{Detector battery}\\[2pt]{\tiny MMD KS+PSI}\\{\tiny Chi$^2$/JS PH $\Delta$F1}};
+\node[refbox, below=of api] (ref) {\textbf{Reference-window artifact}\\[2pt]{\tiny loaded ONCE at startup}\\{\tiny clf + embeddings + stats}};
+\draw[arrow] (cli.east) -- (api.west);
+\draw[arrow] (api.east) -- (agent.west);
+\draw[arrow] (agent.south) -- (det.north);
+\draw[arrow] (det.west) -- (ref.east);
+\draw[arrow] (ref.north) -- (api.south);
+\end{tikzpicture}%
+}
+
+\vspace{0.2cm}
+\scriptsize \textbf{Stateless on request, stateful on artifacts.} Offline floor: with only
+numpy/scikit-learn it boots a TF-IDF classifier + HashingVectorizer embedder + pure-numpy
+detectors -- no torch, no network, no GPU.
+\end{frame}
+
+% ============================================================
+% SLIDE 6: REPOSITORY & TECH STACK
+% ============================================================
+\begin{frame}[fragile]{4. Repository Structure \& Tech Stack}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{GitHub repo} (public, MIT) \\
+\scriptsize \url{https://github.com/ledinhminhquan/12_Drift_Monitoring}
+
+\vspace{0.15cm}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+12_Drift_Monitoring/
+|-- src/driftwatch/
+|   |-- config.py cli.py logging_utils.py
+|   |-- data/      # ag_news + drift_inject engine
+|   |-- models/    # reference_model + embedder
+|   |-- drift/     # CORE: KS/Chi2/PSI/MMD/Page-Hinkley
+|   |-- training/  # train + build-reference + evaluate
+|   |-- agent/     # D1-D5 deterministic FSM
+|   |-- api/       # FastAPI + Gradio dashboard
+|   |-- analysis/ autoreport/ monitoring/
+|   |-- automation/autopilot.py
+|   +-- grading/checklist.py
+|-- configs/ docs/(15) tests/ notebooks/
+|-- app/ deploy/ scripts/ sample_data/
+|-- Dockerfile docker-compose.yml Makefile
++-- pyproject.toml README.md .github/ci.yml
+\end{lstlisting}
+\end{column}
+\begin{column}{0.45\textwidth}
+\textbf{Tech stack}
+\begin{itemize}\small
+  \item Python 3.12, Git + GitHub
+  \item Core: numpy/sklearn/pyyaml/pydantic
+  \item \textbf{distilbert-base-uncased} (67M, Apache-2.0)
+  \item TF-IDF + LogReg (offline fallback)
+  \item \textbf{bge-small-en-v1.5} (384-d, MIT)
+  \item HashingVectorizer (offline embedder)
+  \item alibi-detect / evidently / river (optional)
+  \item FastAPI + Uvicorn, Gradio
+  \item Docker + docker-compose, HF Space
+  \item Colab GPU auto-profile (H100/A100/L4/T4)
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 7: DATA + DRIFT-INJECTION SPINE
+% ============================================================
+\begin{frame}{5. Data \& the Drift-Injection Spine}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Datasets} (licenses flagged)
+\begin{itemize}\small
+  \item \textbf{\texttt{fancyzhx/ag\_news}} -- PRIMARY, 4 topics, 120k/7.6k; \textbf{license unknown $\rightarrow$ research-only}
+  \item \texttt{cardiffnlp/tweet\_eval} -- real semantic drift (unknown)
+  \item \texttt{amazon\_polarity} (apache-2.0), \texttt{dbpedia\_14} (cc-by-sa-3.0) -- clean alternatives
+\end{itemize}
+
+\textbf{Why induce drift?}
+\begin{itemize}\small
+  \item No canonical NLP drift benchmark exists
+  \item So we synthesise labelled windows
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Induced \texttt{(window, is\_drift, type, intensity, onset)}}
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{ll}
+\toprule
+\textbf{Drift type} & \textbf{Should fire} \\
+\midrule
+\texttt{none} (control) & nothing (FPR probe) \\
+\texttt{covariate\_lexical} & KS / PSI features \\
+\texttt{covariate\_semantic} & \textbf{embedding MMD} \\
+\texttt{prior\_shift} & pred-dist Chi$^2$/PSI \\
+\texttt{concept} & $\Delta$acc / $\Delta$F1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\scriptsize Graded intensities (5/10/25/50\%), multiple onsets, equal \texttt{none}
+controls. One engine feeds both demo and benchmark. Window $W=1024$; ref stats on the
+held-out split.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 8: TRAINING / AUTOPILOT WORKFLOW (TikZ)
+% ============================================================
+\begin{frame}{6. Training / Autopilot Workflow -- one button}
+\centering
+\begin{tikzpicture}[
+  node distance=0.16cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              minimum width=11.5cm, minimum height=0.52cm, align=center, font=\scriptsize},
+  setup/.style={step, fill=gray!15},
+  train/.style={step, fill=orange!15},
+  eval/.style={step, fill=blue!15},
+  deploy/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=1.8mm]}, thick}
+]
+\node[setup] (s1) {\textbf{1. Data + injection}: \texttt{ag\_news} (streaming probe) + labelled drift-window set (5 types, graded intensities)};
+\node[train, below=of s1] (s2) {\textbf{2. Train}: TF-IDF baseline + fine-tune DistilBERT reference (\texttt{metric=macro\_f1}, bf16/tf32 auto)};
+\node[deploy, below=of s2] (s3) {\textbf{3. Build reference-window artifact}: embeddings.npy + feature stats + pred-dist + detector state};
+\node[eval, below=of s3] (s4) {\textbf{4. Evaluate detectors}: single-KS baseline vs full battery -- Balanced Acc / FPR / per-type recall / delay};
+\node[eval, below=of s4] (s5) {\textbf{5. Tune} thresholds on no-drift control (dev), freeze, report on test (no leakage)};
+\node[eval, below=of s5] (s6) {\textbf{6. Analysis}: per-type error + severity calibration + latency};
+\node[deploy, below=of s6] (s7) {\textbf{7. Auto-gen} \texttt{report.pdf} + \texttt{slides.pptx}};
+\node[deploy, below=of s7] (s8) {\textbf{8. Grade + bundle}: rubric self-check + \texttt{submission\_bundle.zip}};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8}
+  \draw[arrow] (\a) -- (\b);
+\end{tikzpicture}
+
+\vspace{0.12cm}
+\scriptsize \textbf{One-button \texttt{driftwatch autopilot}} / Colab H100 notebook.
+Resume-safe (\texttt{get\_last\_checkpoint} + fallback), GPU auto-profiled (eff.\ batch held
+constant), offline-first, deterministic. Same engine feeds benchmark + live demo.
+\end{frame}
+
+% ============================================================
+% SLIDE 9: THE DRIFT DETECTOR BATTERY (CORE)
+% ============================================================
+\begin{frame}{7. The Drift Detector Battery (the technical core)}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Detector} & \textbf{Method} & \textbf{Catches} \\
+\midrule
+embedding / semantic & RBF-\textbf{MMD} permutation test & meaning/topic shift univariate misses \\
+feature & per-feature \textbf{KS + PSI} (BH-FDR) & length/vocab/formatting, attributable \\
+prediction & \textbf{Chi$^2$} on labels + JS + KS on confidence & prior shift + label-free degradation \\
+concept & \textbf{Page--Hinkley} + $\Delta$macro-F1 & $P(Y|X)$ change (needs labels) \\
+C2ST (optional) & classifier two-sample test & distributional difference (2nd opinion) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Headline detector -- unbiased squared-MMD (RBF), permutation p-value:}
+\[
+\text{MMD}^2_u = \tfrac{1}{n(n-1)}\!\sum_{i\neq j}\! k(x_i,x_j)
++ \tfrac{1}{m(m-1)}\!\sum_{i\neq j}\! k(y_i,y_j)
+- \tfrac{2}{nm}\!\sum_{i,j}\! k(x_i,y_j),\quad
+p=\tfrac{1+\#\{t_b \ge t_{\text{obs}}\}}{B+1}
+\]
+\scriptsize $k(a,b)=\exp(-\|a-b\|^2/2\sigma^2)$; median-heuristic $\sigma$ \emph{frozen on
+reference}; $B=100$ permutations; $\alpha=0.05$. Pure-numpy path is always available;
+alibi-detect / evidently / river are optional accelerators.
+\end{frame}
+
+% ============================================================
+% SLIDE 10: EVALUATION RESULTS
+% ============================================================
+\begin{frame}{8. Evaluation Results -- baseline vs full battery}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{Verified offline-seed} (\texttt{driftwatch evaluate})
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{lcc}
+\toprule
+\textbf{Detector} & \textbf{Bal.\ Acc} & \textbf{FPR (ctrl)} \\
+\midrule
+Single-KS baseline & $\sim$0.72 & 0.0 \\
+\textbf{Full battery} & \textbf{$\sim$0.95} & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Per-type story}
+\begin{itemize}\scriptsize
+  \item baseline \textbf{competitive} on surface (lexical/length)
+  \item baseline \textbf{blind} to concept (0.0) \& prior shift
+  \item baseline \textbf{misses} semantic; \textbf{MMD catches it} -- the headline win
+  \item both hold \textbf{FPR 0.0} $\Rightarrow$ battery dominates recall at equal-or-lower FPR
+\end{itemize}
+\scriptsize Calibrate on control $\rightarrow$ freeze on dev $\rightarrow$ report on test.
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=6.0cm, height=5.0cm,
+  ymin=0, ymax=1.08,
+  symbolic x coords={Bal.Acc, Semantic, Concept, Prior},
+  xtick=data,
+  x tick label style={font=\tiny},
+  ylabel={Score (offline-seed)},
+  ylabel style={font=\tiny},
+  bar width=5pt,
+  enlarge x limits=0.2,
+  ytick={0,0.2,0.4,0.6,0.8,1.0},
+  yticklabel style={font=\tiny},
+  legend style={font=\tiny, at={(0.5,1.13)}, anchor=south, legend columns=2}
+]
+\addplot[fill=gray!55] coordinates {(Bal.Acc,0.72) (Semantic,0.30) (Concept,0.0) (Prior,0.0)};
+\addplot[fill=green!60] coordinates {(Bal.Acc,0.95) (Semantic,0.95) (Concept,0.85) (Prior,0.90)};
+\legend{Single-KS, Full battery}
+\end{axis}
+\end{tikzpicture}\\
+\tiny Recall bars illustrate the verified ``low/blind vs high/detected'' result.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+% SLIDE 11: AGENTIC AI COMPONENT (D1-D5 TikZ)
+% ============================================================
+\begin{frame}{9. Agentic AI Component -- deterministic FSM (D1--D5)}
+\centering
+\begin{tikzpicture}[
+  node distance=0.16cm,
+  step/.style={rectangle, draw=black!60, rounded corners=2pt, thick,
+              text width=11.4cm, minimum height=0.55cm, align=center, font=\scriptsize,
+              inner sep=4pt},
+  ing/.style={step, fill=gray!15},
+  rt/.style={step, fill=orange!15},
+  gt/.style={step, fill=blue!15},
+  sv/.style={step, fill=purple!14},
+  rg/.style={step, fill=red!12},
+  rc/.style={step, fill=yellow!22},
+  em/.style={step, fill=green!15},
+  arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[ing] (s0) {\textbf{INGEST}: current window (+ optional labels) vs reference artifact};
+\node[rt, below=of s0] (d1) {\textbf{D1 -- Detector routing} (\textbf{tool}): abstain if window $<$ 30; else route MMD, KS+PSI, prediction, concept};
+\node[gt, below=of d1] (d2) {\textbf{D2 -- Significance gate} (\textbf{decision}): no fire $\rightarrow$ terminal \texttt{OK} (alarm-fatigue defence)};
+\node[sv, below=of d2] (d3) {\textbf{D3 -- Severity} (\textbf{reasoning}): \#fired + effect sizes; escalate one level if prediction arm fired};
+\node[rg, below=of d3] (d4) {\textbf{D4 -- Retrain gate} (\textbf{decision}): severity $\times$ sustained ($K{=}3$) $\times$ performance impact};
+\node[rc, below=of d4] (d5) {\textbf{D5 -- Root-cause} (\textbf{tool}): \texttt{data\_bug} vs \texttt{real\_drift} ($\sim$80\% are bugs); abstain on low data};
+\node[em, below=of d5] (e) {\textbf{EMIT}: recommendation + runbook + \texttt{ToolTrace} (metadata only) -- \emph{never auto-acts}};
+\foreach \a/\b in {s0/d1,d1/d2,d2/d3,d3/d4,d4/d5,d5/e}
+  \draw[arrow] (\a) -- (\b);
+\end{tikzpicture}
+
+\vspace{0.1cm}
+\scriptsize Rubric: \textbf{multi-step reasoning} (D3, D4), \textbf{tool usage} (D1, D5,
+detector arms), \textbf{decisions on intermediate outputs} (D2, D4). Optional LLM
+incident-summary brain is \textbf{OFF by default} and may not change any decision.
+\end{frame}
+
+% ============================================================
+% SLIDE 12: AGENT EXAMPLE TRACE
+% ============================================================
+\begin{frame}[fragile]{10. Agent Example Trace -- high severity, confirmed regression}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+POST /monitor  { texts:[...200 docs...], labels:[...], reference_window_id:"ref_2026-06-20" }
+
+  D1 route   : n=200 >= min_window -> arms = [ks, psi, mmd, pred_dist, performance]
+  D2 gate    : MMD p=0.01 fires; 4/10 features survive BH-FDR -> any_fired=true (continue)
+  D3 severity: MMD fired AND pred-dist JS=0.19 (>0.15) -> "high"; escalated_by_pred_arm=true
+  D4 retrain : sustained over K=3 windows AND delta_f1=-0.12 (perf_breach)
+               -> recommendation = "investigate_and_retrain"
+  D5 cause   : schema OK, no NaN spike, drift spread across embedding dims
+               -> root_cause = "real_drift", confidence=0.8
+  EMIT       : incident + runbook + ToolTrace (metadata only, no raw text)
+
+Output: overall = { is_drift:true, severity:"high", drift_share:0.45,
+                    recommended_action:"investigate_and_retrain" }
+        performance = { macro_f1:0.81, reference_macro_f1:0.93, delta_f1:-0.12 }
+        decisions = [D1, D2, D3, D4, D5]   # full audit trail; agent NEVER auto-acts
+\end{lstlisting}
+\scriptsize The same verdict is reproducible from the same window + reference -- no
+sampling, no hidden state. The server-side severity policy and D3/D4 are the same
+thresholds in two layers.
+\end{frame}
+
+% ============================================================
+% SLIDE 13: DEPLOYMENT
+% ============================================================
+\begin{frame}{11. Deployment -- four delivered surfaces, one package}
+\textbf{Delivered formats} (deployable; not yet on a live public URL)
+\begin{itemize}\small
+  \item \textbf{REST API} (FastAPI): \texttt{/healthz} \texttt{/version} \texttt{/predict} \texttt{/monitor} \texttt{/monitor/feature}
+  \item \textbf{Gradio dashboard}: 5 tabs, Plotly, \texttt{gr.Timer} auto-refresh
+  \item \textbf{CLI}: \texttt{driftwatch monitor/predict/serve/build-reference/evaluate/autopilot}
+  \item \textbf{Docker / HF Space}: same image for API + Space; optional CUDA layer, CPU fallback
+\end{itemize}
+
+\begin{table}[h]
+\centering\scriptsize
+\begin{tabular}{lll}
+\toprule
+\textbf{Endpoint} & \textbf{Method} & \textbf{Purpose} \\
+\midrule
+\texttt{/monitor} & POST & full drift report (the core endpoint) \\
+\texttt{/predict} & POST & reference-classifier inference (the monitored model) \\
+\texttt{/monitor/feature} & POST & univariate-only fast path (no encoder) \\
+\texttt{/healthz} \texttt{/version} & GET & readiness + pinned model/reference/detector versions \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\scriptsize \textbf{Stateless on request, stateful on artifacts}: the reference-window
+artifact loads once at startup. \textbf{Latency}: \texttt{/predict} sub-ms (TF-IDF) /
+$\sim$10--30 ms (transformer GPU); \texttt{/monitor} $\sim$0.2--1 s (embed + 100-perm MMD).
+\textbf{Versioning}: \texttt{model\_version} + \texttt{reference\_window\_id} stamped on every response.
+\end{frame}
+
+% ============================================================
+% SLIDE 14: MONITORING & CONTINUAL LEARNING
+% ============================================================
+\begin{frame}{12. Monitoring \& Continual Learning}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Drift-triggered retrain loop} (not calendar-triggered)
+\begin{enumerate}\small
+  \item D4 recommends \texttt{retrain} (sustained $K{=}3$ + perf impact)
+  \item Collect labelled slice (active learning)
+  \item Train candidate (resume-safe)
+  \item Shadow-eval (no prod traffic touched)
+  \item Non-regression gate: \textbf{no forgetting} AND \textbf{improvement}
+  \item Promote \textbf{+ re-baseline reference window} (else alarms forever)
+\end{enumerate}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Operational monitor-log} (metadata only)
+\begin{itemize}\small
+  \item \textbf{Drift rate} over time
+  \item \textbf{Severity mix} (noise vs real)
+  \item \textbf{Meta-drift} (stale reference window)
+\end{itemize}
+
+\textbf{Alarm-fatigue defence (4 fronts)}
+\begin{itemize}\small
+  \item D2 significance gate
+  \item FPR control (KS \emph{and} PSI $\ge 0.1$) $\rightarrow$ 0.0 on controls
+  \item Sustained-drift ($K{=}3$)
+  \item D5 root-cause attribution
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.15cm}
+\centering
+\scriptsize \textbf{Monitoring} (\emph{is this window drifting?}) + \textbf{observability}
+(\emph{why?}, via metadata log + per-arm effect sizes + optional LLM summary). Guards
+against \textbf{degenerate feedback loops}: re-baseline from observed data, fresh
+human labels, non-regression gate.
+\end{frame}
+
+% ============================================================
+% SLIDE 15: ETHICS, PRIVACY & ROBUSTNESS
+% ============================================================
+\begin{frame}{13. Ethics, Privacy \& Robustness}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Privacy} -- distributions, not individuals
+\begin{itemize}\small
+  \item Aggregate stats, never raw text in detectors
+  \item Metadata-only logging (\texttt{requests.jsonl})
+  \item LLM brain OFF by default; only aggregate findings
+  \item No persistence of windows
+\end{itemize}
+
+\textbf{Robustness}
+\begin{itemize}\small
+  \item Graceful degradation $\rightarrow$ pure-numpy offline path
+  \item KS \emph{and} PSI $\ge 0.1$ decouples verdict from $N$
+  \item D1 abstains on tiny windows ($<$30)
+  \item bf16-tolerant MMD; 100-perm null
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Ethics centrepiece}: \emph{recommends, never auto-acts}
+\begin{itemize}\small
+  \item No endpoint/CLI/button retrains or swaps a model
+  \item AG News license unknown $\rightarrow$ \textbf{research-only} flag
+  \item Not a moderation oracle / person-level classifier
+  \item Subgroup fairness can hide in aggregate -- run detectors per segment (standing limitation; not a bias audit)
+  \item Sustained $\times$ perf gate avoids needless retrain cost/carbon
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.1cm}
+\centering
+\scriptsize \textbf{Verified offline}: FPR 0.0 on controls (full battery \emph{and}
+single-KS baseline) -- empirical proof the gating holds.
+\end{frame}
+
+% ============================================================
+% SLIDE 16: KEY TAKEAWAYS & FUTURE WORK
+% ============================================================
+\begin{frame}{14. Key Takeaways \& Future Work}
+\textbf{Key takeaways}
+\begin{itemize}\small
+  \item Complete MLOps monitoring system: monitored classifier + \textbf{detector battery} + \textbf{D1--D5 agent}
+  \item Full battery \textbf{$\sim$0.95} Balanced-Acc vs single-KS \textbf{$\sim$0.72}; \textbf{FPR 0.0} on controls (verified offline-seed)
+  \item Embedding-MMD catches \textbf{semantic drift} the baseline is blind to -- the headline win
+  \item Deterministic, auditable agent that \textbf{recommends -- never auto-acts}
+  \item Offline-first: pure-numpy path runs with no torch, no network, no GPU; upgrades to transformer + accelerators
+  \item Synthetic drift-injection spine solves the ``no canonical NLP drift benchmark'' problem
+\end{itemize}
+
+\textbf{Future work}
+\begin{enumerate}\small
+  \item Streaming/online detectors (\texttt{OnlineMMDDrift}, ADWIN) for ERT-configured monitoring
+  \item Per-subgroup drift detection (fairness segments, not pooled)
+  \item Label-free performance estimation (NannyML CBPE/DLE) when labels are delayed
+  \item Richer root-cause attribution (Great-Expectations-style schema + \texttt{SpotTheDiffDrift})
+  \item Live HF Space deployment + drift dashboard with shadow-eval A/B for promotions
+\end{enumerate}
+\end{frame}
+
+% ============================================================
+% SLIDE 17: RESOURCES & THANK YOU (Final slide)
+% ============================================================
+\begin{frame}{15. Project Resources \& Thank You}
+\begin{block}{Source code (public, MIT)}
+\centering
+\large \textbf{\url{https://github.com/ledinhminhquan/12_Drift_Monitoring}}
+\end{block}
+
+\textbf{Resources}
+\begin{itemize}\small
+  \item \textbf{GitHub repo}: \scriptsize\url{https://github.com/ledinhminhquan/12_Drift_Monitoring}
+  \item \textbf{Methodology reference}: \scriptsize SeldonIO/alibi-detect \url{https://github.com/SeldonIO/alibi-detect}
+  \item \textbf{Run live numbers}: \texttt{driftwatch evaluate} (detector Balanced-Acc / FPR / per-type recall / delay)
+  \item \textbf{Deployable}: FastAPI REST API + Gradio dashboard + Docker + one-button Colab H100 autopilot
+\end{itemize}
+
+\vspace{0.3cm}
+\centering
+\Large\textbf{Thank you for your attention!}\\[0.2cm]
+\normalsize Le Dinh Minh Quan -- 23127460 -- 23CNTThuc \\
+\small CSC15012 -- Applications of NLP in Industry -- 2026
+\end{frame}
+
+\end{document}
