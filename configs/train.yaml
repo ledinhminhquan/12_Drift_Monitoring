@@ -1,0 +1,73 @@
+# Training config for the monitored reference classifier + the reference window.
+project_title: NLP Model Drift Detection & Monitoring System
+author: Le Dinh Minh Quan
+student_id: "23127460"
+
+data:
+  dataset: fancyzhx/ag_news       # 4 topics; license unknown -> research-only flag
+  dataset_config: ""
+  text_col: text
+  label_col: label
+  num_labels: 4
+  label_names: [World, Sports, Business, "Sci/Tech"]
+  use_hf: true
+  max_train_samples: 24000
+  max_eval_samples: 4000
+  sentiment_dataset: stanfordnlp/imdb
+  domain_shift_dataset: cardiffnlp/tweet_eval
+  domain_shift_config: emotion
+  seed: 42
+
+reference:
+  base_model: distilbert-base-uncased   # Apache; alt roberta-base / answerdotai/ModernBERT-base / microsoft/deberta-v3-base
+  max_length: 256
+  num_labels: 4
+  num_train_epochs: 3
+  learning_rate: 2.0e-5
+  per_device_train_batch_size: 32
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  bf16: true
+  fp16: false
+  tf32: true
+  eval_steps: 200
+  save_steps: 200
+  seed: 42
+
+embedder:
+  model: BAAI/bge-small-en-v1.5         # MIT, 384-dim
+  fallback: sentence-transformers/all-MiniLM-L6-v2
+  dim: 384
+  batch_size: 64
+  max_seq_length: 256
+  normalize: true
+  hashing_dim: 256
+
+drift:
+  reference_size: 2000
+  window_size: 1000
+  min_window: 100
+  alpha: 0.05
+  correction: fdr_bh
+  mmd_n_permutations: 100
+  mmd_sample: 500
+  psi_bins: 10
+  psi_moderate: 0.10
+  psi_major: 0.25
+  ph_delta: 0.005
+  ph_lambda: 25.0
+  ph_min_instances: 30
+  perf_drop_warn: 0.05
+  perf_drop_alert: 0.10
+  use_embedding_mmd: true
+  use_feature_drift: true
+  use_prediction_drift: true
+  use_concept_drift: true
+  use_c2st: false
+
+agent:
+  alpha: 0.05
+  sustained_windows: 3
+  retrain_on_perf_drop: 0.10
+  min_window: 100
+  llm_fallback_enabled: false

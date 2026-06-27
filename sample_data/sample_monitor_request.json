@@ -1,0 +1,14 @@
+{
+  "window_id": "demo-window-001",
+  "texts": [
+    "Diplomats from several nations met to negotiate a ceasefire along the disputed border region.",
+    "The home side secured a narrow victory with a late goal in the second half of the match.",
+    "The company reported quarterly revenue above analyst expectations, lifting its share price.",
+    "Researchers published a method that improves the energy efficiency of large language models.",
+    "omg that goal was INSANE last nite cant believe we won lmaooo",
+    "stocks goin crazy rn bought the dip lets gooo",
+    "this new ai thing is kinda scary but also super cool idk",
+    "ngl the new phone update is trash battery dies in like 2 hrs smh"
+  ],
+  "labels": [0, 1, 2, 3, 1, 2, 3, 3]
+}

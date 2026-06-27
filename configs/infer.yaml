@@ -1,0 +1,41 @@
+# Inference / serving config. Loads the trained reference model + reference window
+# from the artifact dirs (env vars) and serves /monitor + /predict.
+project_title: NLP Model Drift Detection & Monitoring System
+author: Le Dinh Minh Quan
+student_id: "23127460"
+
+data:
+  dataset: fancyzhx/ag_news
+  num_labels: 4
+  label_names: [World, Sports, Business, "Sci/Tech"]
+  use_hf: true
+
+reference:
+  base_model: distilbert-base-uncased
+  max_length: 256
+  num_labels: 4
+
+embedder:
+  model: BAAI/bge-small-en-v1.5
+  fallback: sentence-transformers/all-MiniLM-L6-v2
+  dim: 384
+
+drift:
+  reference_size: 2000
+  window_size: 1000
+  min_window: 100
+  alpha: 0.05
+  correction: fdr_bh
+  mmd_n_permutations: 100
+  use_c2st: false
+
+agent:
+  alpha: 0.05
+  sustained_windows: 3
+  retrain_on_perf_drop: 0.10
+  min_window: 100
+  llm_fallback_enabled: false   # set true + DRIFTWATCH_LLM_API_KEY for the incident-summary brain
+
+serving:
+  model_version: v1
+  log_requests: true

@@ -1,0 +1,31 @@
+services:
+  driftwatch-api:
+    build: .
+    image: driftwatch:latest
+    ports:
+      - "8000:8000"   # REST API (+ /ui dashboard)
+    environment:
+      - DRIFTWATCH_ARTIFACTS_DIR=/data/artifacts
+      - HF_HOME=/data/hf_cache
+      - DRIFTWATCH_INFER_CONFIG=/app/configs/infer.yaml
+      # - DRIFTWATCH_LLM_API_KEY=...   # optional incident-summary brain (off by default)
+    volumes:
+      - driftwatch-data:/data
+    restart: unless-stopped
+
+  driftwatch-dashboard:
+    build: .
+    image: driftwatch:latest
+    command: ["python", "app/gradio_app.py"]
+    ports:
+      - "7860:7860"
+    environment:
+      - DRIFTWATCH_ARTIFACTS_DIR=/data/artifacts
+      - HF_HOME=/data/hf_cache
+      - PORT=7860
+    volumes:
+      - driftwatch-data:/data
+    restart: unless-stopped
+
+volumes:
+  driftwatch-data:

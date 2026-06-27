@@ -1,0 +1,24 @@
+# Monitoring-agent policy config (D1-D5 thresholds). Tune these against a no-drift
+# control (run `driftwatch tune`) before trusting the alerts in production.
+agent:
+  alpha: 0.05                  # D2 significance level
+  require_labels_for_perf: true
+  severity_low_frac: 0.20      # D3 fraction-of-detectors bands
+  severity_moderate_frac: 0.40
+  severity_severe_frac: 0.60
+  mmd_severe_distance: 0.10
+  sustained_windows: 3         # D4: drift must persist over K windows for "retrain"
+  retrain_on_perf_drop: 0.10   # D4: a macro-F1 drop this large alone triggers retrain
+  min_window: 100              # D5: below this -> abstain (insufficient data)
+  llm_fallback_enabled: false
+
+drift:
+  alpha: 0.05
+  correction: fdr_bh
+  psi_moderate: 0.10
+  psi_major: 0.25
+  ph_delta: 0.005
+  ph_lambda: 25.0
+  ph_min_instances: 30
+  perf_drop_warn: 0.05
+  perf_drop_alert: 0.10
